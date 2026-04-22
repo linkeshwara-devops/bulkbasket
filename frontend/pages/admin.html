@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard — BulkBasket</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/main.css" />
+  <link rel="stylesheet" href="../css/dashboard.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="topbar__left">
+      <a href="admin.html" class="logo"><span class="logo__icon">🧺</span><span class="logo__text">BulkBasket Admin</span></a>
+    </div>
+    <div class="topbar__right">
+      <span class="badge badge--warning">Admin Panel</span>
+      <div class="topbar__user">
+        <div class="topbar__avatar" id="topbar-avatar">AD</div>
+        <div class="topbar__user-info"><strong id="topbar-name"></strong><small id="topbar-role"></small></div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="sidebar">
+    <div class="sidebar__section">
+      <div class="sidebar__label">Admin</div>
+      <div class="sidebar__nav">
+        <a href="admin.html"     class="nav-item"><span class="nav-item__icon">📊</span> Dashboard</a>
+        <a href="admin-orders.html"   class="nav-item"><span class="nav-item__icon">📋</span> Orders</a>
+        <a href="admin-products.html" class="nav-item"><span class="nav-item__icon">📦</span> Products</a>
+        <a href="admin-inventory.html" class="nav-item"><span class="nav-item__icon">🏭</span> Inventory</a>
+        <a href="admin-users.html"    class="nav-item"><span class="nav-item__icon">👥</span> Customers</a>
+        <a href="admin-analytics.html" class="nav-item"><span class="nav-item__icon">📈</span> Analytics</a>
+      </div>
+    </div>
+    <div class="sidebar__section" style="margin-top:auto">
+      <div class="sidebar__nav">
+        <button class="nav-item" id="logout-btn" style="width:100%;border:none;background:none;text-align:left;cursor:pointer;">
+          <span class="nav-item__icon">🚪</span> Sign Out
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="main-content">
+    <div class="page-content">
+      <div class="page-header">
+        <div>
+          <h1 class="page-header__title">Dashboard</h1>
+          <p class="page-header__subtitle" id="dashboard-date">Loading...</p>
+        </div>
+        <button class="btn btn--outline btn--sm" onclick="loadDashboard()">↻ Refresh</button>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card"><div class="stat-card__label">Loading...</div><div class="stat-card__value">—</div></div>
+        <div class="stat-card"><div class="stat-card__label">Loading...</div><div class="stat-card__value">—</div></div>
+        <div class="stat-card"><div class="stat-card__label">Loading...</div><div class="stat-card__value">—</div></div>
+        <div class="stat-card"><div class="stat-card__label">Loading...</div><div class="stat-card__value">—</div></div>
+      </div>
+
+      <!-- Charts Row -->
+      <div style="display:grid;grid-template-columns:3fr 2fr;gap:var(--space-6);margin-bottom:var(--space-8)">
+        <div class="card">
+          <h3 style="font-family:var(--font-display);font-size:var(--text-base);margin-bottom:var(--space-4)">Monthly Revenue (Last 6 Months)</h3>
+          <canvas id="revenue-chart" height="200"></canvas>
+        </div>
+        <div class="card">
+          <h3 style="font-family:var(--font-display);font-size:var(--text-base);margin-bottom:var(--space-4)">Top Products by Revenue</h3>
+          <div id="top-products-list"></div>
+        </div>
+      </div>
+
+      <!-- Recent Orders -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-5)">
+          <h3 style="font-family:var(--font-display);font-size:var(--text-base)">Recent Orders</h3>
+          <a href="admin-orders.html" class="btn btn--ghost btn--sm">View All →</a>
+        </div>
+        <div class="table-wrap">
+          <table id="orders-table">
+            <thead><tr><th>Order #</th><th>Date</th><th>Amount</th><th>Status</th><th>Payment</th><th>Action</th></tr></thead>
+            <tbody id="orders-tbody">
+              <tr><td colspan="6" style="text-align:center;padding:32px;color:var(--clr-text-muted)"><div class="spinner" style="margin:0 auto"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/main.js"></script>
+<script>
+Auth.requireAuth();
+Auth.requireAdmin();
+
+let revenueChart = null;
+
+document.getElementById('dashboard-date').textContent =
+  new Date().toLocaleDateString('en-IN', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+
+async function loadDashboard() {
+  try {
+    const [stats, analytics, orders] = await Promise.all([
+      API.get('/admin/dashboard'),
+      API.get('/analytics/sales'),
+      API.get('/admin/orders?page=1'),
+    ]);
+
+    // KPI cards
+    document.getElementById('stats-grid').innerHTML = `
+      <div class="stat-card">
+        <div class="stat-card__label">Total Revenue</div>
+        <div class="stat-card__value">${fmt.currency(stats.total_revenue)}</div>
+        <div class="stat-card__change up">↑ All time</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card__label">Total Orders</div>
+        <div class="stat-card__value">${stats.total_orders.toLocaleString()}</div>
+        <div class="stat-card__change up">📋 ${stats.pending_orders} pending</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card__label">Active Users</div>
+        <div class="stat-card__value">${stats.total_users.toLocaleString()}</div>
+        <div class="stat-card__change up">👥 Registered businesses</div>
+      </div>
+      <div class="stat-card ${stats.low_stock_alerts > 0 ? 'card--elevated' : ''}">
+        <div class="stat-card__label">Low Stock Alerts</div>
+        <div class="stat-card__value" style="color:${stats.low_stock_alerts>0?'var(--clr-danger)':'var(--clr-success)'}">${stats.low_stock_alerts}</div>
+        <div class="stat-card__change ${stats.low_stock_alerts>0?'down':'up'}">${stats.low_stock_alerts>0?'⚠️ Needs restock':'✓ Stock healthy'}</div>
+      </div>`;
+
+    // Revenue chart
+    const ctx = document.getElementById('revenue-chart').getContext('2d');
+    if (revenueChart) revenueChart.destroy();
+    const months = analytics.monthly_revenue;
+    revenueChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: months.map(m => m.month),
+        datasets: [{
+          label: 'Revenue (₹)',
+          data: months.map(m => m.revenue),
+          backgroundColor: 'rgba(155,188,65,0.6)',
+          borderColor: 'rgba(155,188,65,1)',
+          borderWidth: 2,
+          borderRadius: 6,
+        }],
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { labels: { color: '#e8ecdc', font: { family: 'DM Sans' } } },
+          tooltip: {
+            callbacks: { label: (ctx) => '₹' + ctx.parsed.y.toLocaleString('en-IN') }
+          },
+        },
+        scales: {
+          x: { ticks: { color: '#8a9175' }, grid: { color: 'rgba(155,188,65,0.07)' } },
+          y: { ticks: { color: '#8a9175', callback: v => '₹'+v.toLocaleString('en-IN') }, grid: { color: 'rgba(155,188,65,0.07)' } },
+        },
+      },
+    });
+
+    // Top products
+    const topList = document.getElementById('top-products-list');
+    topList.innerHTML = analytics.top_products.slice(0,5).map((p, i) => `
+      <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--clr-border);last-child:border-0">
+        <div style="font-family:var(--font-display);font-size:1.2rem;font-weight:800;color:var(--clr-text-dim);width:20px">${i+1}</div>
+        <div style="flex:1">
+          <div style="font-size:var(--text-sm);font-weight:600">${p.name}</div>
+          <div style="font-size:var(--text-xs);color:var(--clr-text-muted)">${p.units_sold} units</div>
+        </div>
+        <div style="font-family:var(--font-display);font-weight:700;color:var(--clr-primary);font-size:var(--text-sm)">${fmt.currency(p.revenue)}</div>
+      </div>`).join('');
+
+    // Recent orders table
+    const tbody = document.getElementById('orders-tbody');
+    if (!orders.orders.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:32px;color:var(--clr-text-muted)">No orders yet</td></tr>';
+    } else {
+      tbody.innerHTML = orders.orders.slice(0,10).map(o => `
+        <tr>
+          <td style="font-family:var(--font-display);font-weight:700">${o.order_number}</td>
+          <td>${fmt.date(o.created_at)}</td>
+          <td style="font-weight:600;color:var(--clr-primary)">${fmt.currency(o.grand_total)}</td>
+          <td>${fmt.statusBadge(o.status)}</td>
+          <td>${fmt.statusBadge(o.payment_status)}</td>
+          <td>
+            <select onchange="updateOrderStatus(${o.id}, this.value)" class="form-select" style="font-size:11px;padding:4px 8px;width:auto">
+              <option value="">Change Status</option>
+              <option value="confirmed">Confirm</option>
+              <option value="processing">Processing</option>
+              <option value="shipped">Shipped</option>
+              <option value="delivered">Delivered</option>
+              <option value="cancelled">Cancel</option>
+            </select>
+          </td>
+        </tr>`).join('');
+    }
+  } catch (err) {
+    Toast.error('Failed to load dashboard: ' + err.message);
+  }
+}
+
+async function updateOrderStatus(orderId, status) {
+  if (!status) return;
+  try {
+    await API.put(`/orders/${orderId}/status`, { status });
+    Toast.success('Order status updated');
+    loadDashboard();
+  } catch (err) {
+    Toast.error(err.message);
+  }
+}
+
+loadDashboard();
+// Auto-refresh every 60s
+setInterval(loadDashboard, 60000);
+</script>
+</body>
+</html>

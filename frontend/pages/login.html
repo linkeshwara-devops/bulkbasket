@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — BulkBasket</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/main.css" />
+  <style>
+    .auth-layout {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 1fr 480px;
+    }
+
+    .auth-aside {
+      background: var(--clr-bg-card);
+      border-right: 1px solid var(--clr-border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: var(--space-10);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .auth-aside::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 30% 60%, rgba(155,188,65,0.12), transparent 60%);
+      pointer-events: none;
+    }
+
+    .auth-aside__logo { margin-bottom: var(--space-12); }
+
+    .auth-aside__headline {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 3.5vw, 3.2rem);
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+    }
+
+    .auth-aside__headline em {
+      color: var(--clr-primary);
+      font-style: normal;
+    }
+
+    .auth-aside__sub {
+      margin-top: var(--space-4);
+      font-size: var(--text-md);
+      color: var(--clr-text-muted);
+      line-height: 1.6;
+    }
+
+    .auth-aside__testimonial {
+      margin-top: auto;
+      padding-top: var(--space-10);
+    }
+
+    .testimonial-quote {
+      font-size: var(--text-md);
+      color: var(--clr-text);
+      line-height: 1.6;
+      margin-bottom: var(--space-4);
+      font-style: italic;
+    }
+
+    .testimonial-author {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+    }
+
+    .testimonial-avatar {
+      width: 40px; height: 40px;
+      border-radius: 50%;
+      background: var(--clr-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-weight: 700;
+      color: var(--clr-bg);
+    }
+
+    .testimonial-name { font-weight: 600; font-size: var(--text-sm); }
+    .testimonial-biz  { font-size: var(--text-xs); color: var(--clr-text-muted); }
+
+    /* ── Auth Form Panel ── */
+    .auth-panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: var(--space-12) var(--space-10);
+      overflow-y: auto;
+    }
+
+    .auth-form-header {
+      margin-bottom: var(--space-8);
+    }
+
+    .auth-form-header h1 {
+      font-size: var(--text-2xl);
+      font-weight: 800;
+      margin-bottom: var(--space-2);
+    }
+
+    .auth-form-header p { font-size: var(--text-sm); }
+
+    .auth-form { display: flex; flex-direction: column; gap: var(--space-5); }
+
+    .auth-divider {
+      text-align: center;
+      position: relative;
+      font-size: var(--text-xs);
+      color: var(--clr-text-dim);
+    }
+    .auth-divider::before {
+      content: '';
+      position: absolute;
+      top: 50%; left: 0; right: 0;
+      height: 1px;
+      background: var(--clr-border);
+    }
+    .auth-divider span {
+      background: var(--clr-bg);
+      padding: 0 var(--space-3);
+      position: relative;
+    }
+
+    .auth-footer {
+      margin-top: var(--space-6);
+      text-align: center;
+      font-size: var(--text-sm);
+      color: var(--clr-text-muted);
+    }
+
+    .auth-footer a { color: var(--clr-primary); font-weight: 600; }
+
+    .demo-creds {
+      background: rgba(155,188,65,0.08);
+      border: 1px solid var(--clr-border-mid);
+      border-radius: var(--r-md);
+      padding: var(--space-4);
+      font-size: var(--text-xs);
+      color: var(--clr-text-muted);
+      line-height: 1.8;
+    }
+    .demo-creds strong { color: var(--clr-primary); }
+
+    @media (max-width: 768px) {
+      .auth-layout { grid-template-columns: 1fr; }
+      .auth-aside  { display: none; }
+      .auth-panel  { padding: var(--space-8) var(--space-6); }
+    }
+  </style>
+</head>
+<body>
+
+<div class="auth-layout">
+  <!-- ── Left Panel ──────────────────────────────────────── -->
+  <aside class="auth-aside">
+    <div class="auth-aside__logo">
+      <a href="../index.html" class="logo">
+        <span class="logo__icon">🧺</span>
+        <span class="logo__text">BulkBasket</span>
+      </a>
+    </div>
+
+    <div>
+      <h1 class="auth-aside__headline">
+        Your B2B Grocery<br />
+        Supply Chain,<br />
+        <em>Simplified</em>
+      </h1>
+      <p class="auth-aside__sub">
+        Order groceries in bulk at wholesale prices.<br />
+        Trusted by 1,200+ businesses across India.
+      </p>
+    </div>
+
+    <div class="auth-aside__testimonial">
+      <p class="testimonial-quote">
+        "BulkBasket cut our procurement time by 60%. The tiered pricing alone saves us ₹80,000 a month."
+      </p>
+      <div class="testimonial-author">
+        <div class="testimonial-avatar">RK</div>
+        <div>
+          <div class="testimonial-name">Ravi Kumar</div>
+          <div class="testimonial-biz">Owner, FreshMart Superstore, Chennai</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── Right Panel ─────────────────────────────────────── -->
+  <main class="auth-panel">
+    <div class="auth-form-header">
+      <h1>Welcome back</h1>
+      <p>Sign in to your BulkBasket account</p>
+    </div>
+
+    <form class="auth-form" id="login-form" novalidate>
+      <div class="form-group">
+        <label class="form-label" for="email">Business Email</label>
+        <input type="email" id="email" class="form-input" placeholder="you@company.com" required autocomplete="email" />
+        <span class="form-error" id="email-error"></span>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="password">Password</label>
+        <input type="password" id="password" class="form-input" placeholder="••••••••" required autocomplete="current-password" />
+        <span class="form-error" id="password-error"></span>
+      </div>
+
+      <div id="form-error" class="form-error" style="text-align:center;font-size:var(--text-sm)"></div>
+
+      <button type="submit" class="btn btn--primary btn--full btn--lg" id="login-btn">
+        Sign In →
+      </button>
+    </form>
+
+    <div class="auth-divider" style="margin: var(--space-6) 0;"><span>or try a demo account</span></div>
+
+    <div class="demo-creds">
+      <div>🛒 <strong>Buyer:</strong> buyer@freshmart.com / Buyer@123</div>
+      <div>🔧 <strong>Admin:</strong> admin@bulkbasket.com / Admin@123</div>
+    </div>
+
+    <div class="auth-footer">
+      Don't have an account?
+      <a href="register.html">Register your business →</a>
+    </div>
+  </main>
+</div>
+
+<script src="../js/main.js"></script>
+<script>
+  // Redirect if already logged in
+  if (Auth.isLoggedIn()) {
+    window.location.href = Auth.isAdmin() ? 'admin.html' : 'catalog.html';
+  }
+
+  document.getElementById('login-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn   = document.getElementById('login-btn');
+    const email = document.getElementById('email').value.trim();
+    const pass  = document.getElementById('password').value;
+    const errEl = document.getElementById('form-error');
+
+    errEl.textContent = '';
+    DOM.setLoading(btn, true);
+
+    try {
+      const data = await API.post('/auth/login', { email, password: pass });
+      Auth.setSession(data);
+      Toast.success('Welcome back!');
+      setTimeout(() => {
+        window.location.href = data.user.role === 'admin' ? 'admin.html' : 'catalog.html';
+      }, 500);
+    } catch (err) {
+      errEl.textContent = err.message;
+    } finally {
+      DOM.setLoading(btn, false);
+    }
+  });
+</script>
+</body>
+</html>

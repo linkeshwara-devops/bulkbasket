@@ -1,0 +1,291 @@
+# ─────────────────────────────────────────────────────────────
+# BulkBasket — Kubernetes Manifests
+# Includes: Namespace, ConfigMap, Secrets, Deployments,
+#           Services, HPA, Ingress
+# Apply: kubectl apply -f kubernetes/
+# ─────────────────────────────────────────────────────────────
+
+---
+# ── Namespace ─────────────────────────────────────────────────
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bulkbasket
+  labels:
+    app: bulkbasket
+
+---
+# ── ConfigMap — non-sensitive config ──────────────────────────
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bulkbasket-config
+  namespace: bulkbasket
+data:
+  FLASK_ENV:         "production"
+  GUNICORN_WORKERS:  "4"
+  GUNICORN_THREADS:  "2"
+  CORS_ORIGINS:      "https://bulkbasket.example.com"
+
+---
+# ── Secret — sensitive values (base64 encoded) ────────────────
+# Generate real values:
+#   echo -n "your-secret" | base64
+# Then replace placeholder values below.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: bulkbasket-secrets
+  namespace: bulkbasket
+type: Opaque
+stringData:    # stringData accepts plain text (k8s auto-encodes)
+  SECRET_KEY:     "CHANGE_ME_IN_PRODUCTION_RANDOM_STRING"
+  JWT_SECRET_KEY: "CHANGE_ME_JWT_SECRET_KEY_RANDOM_STRING"
+  DATABASE_URL:   "postgresql://bulkbasket:DBPASSWORD@postgres-svc:5432/bulkbasket"
+
+---
+# ── Backend Deployment ────────────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bulkbasket-backend
+  namespace: bulkbasket
+  labels:
+    app: bulkbasket-backend
+    tier: api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: bulkbasket-backend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0       # zero-downtime rolling update
+  template:
+    metadata:
+      labels:
+        app: bulkbasket-backend
+        tier: api
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port:   "5000"
+        prometheus.io/path:   "/metrics"
+    spec:
+      # Security: run as non-root
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup:   1000
+
+      containers:
+        - name: backend
+          image: ghcr.io/YOUR_ORG/bulkbasket-backend:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 5000
+              name: http
+
+          envFrom:
+            - configMapRef:
+                name: bulkbasket-config
+            - secretRef:
+                name: bulkbasket-secrets
+
+          resources:
+            requests:
+              cpu:    "250m"
+              memory: "256Mi"
+            limits:
+              cpu:    "1000m"
+              memory: "512Mi"
+
+          # Liveness probe — restart container if unhealthy
+          livenessProbe:
+            httpGet:
+              path: /api/health/
+              port: 5000
+            initialDelaySeconds: 30
+            periodSeconds:       15
+            failureThreshold:    3
+
+          # Readiness probe — remove from service if not ready
+          readinessProbe:
+            httpGet:
+              path: /api/health/ready
+              port: 5000
+            initialDelaySeconds: 15
+            periodSeconds:       10
+            failureThreshold:    3
+
+          # Graceful shutdown
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/bin/sh", "-c", "sleep 5"]
+
+      terminationGracePeriodSeconds: 30
+
+---
+# ── Backend Service ───────────────────────────────────────────
+apiVersion: v1
+kind: Service
+metadata:
+  name: bulkbasket-backend-svc
+  namespace: bulkbasket
+  labels:
+    app: bulkbasket-backend
+spec:
+  selector:
+    app: bulkbasket-backend
+  ports:
+    - port: 5000
+      targetPort: 5000
+      protocol: TCP
+      name: http
+  type: ClusterIP
+
+---
+# ── Frontend Deployment ───────────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bulkbasket-frontend
+  namespace: bulkbasket
+  labels:
+    app: bulkbasket-frontend
+    tier: web
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: bulkbasket-frontend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: bulkbasket-frontend
+        tier: web
+    spec:
+      containers:
+        - name: frontend
+          image: ghcr.io/YOUR_ORG/bulkbasket-frontend:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
+              name: http
+          resources:
+            requests:
+              cpu:    "50m"
+              memory: "64Mi"
+            limits:
+              cpu:    "200m"
+              memory: "128Mi"
+          livenessProbe:
+            httpGet:
+              path: /index.html
+              port: 80
+            initialDelaySeconds: 10
+            periodSeconds: 15
+
+---
+# ── Frontend Service ──────────────────────────────────────────
+apiVersion: v1
+kind: Service
+metadata:
+  name: bulkbasket-frontend-svc
+  namespace: bulkbasket
+spec:
+  selector:
+    app: bulkbasket-frontend
+  ports:
+    - port: 80
+      targetPort: 80
+  type: ClusterIP
+
+---
+# ── Horizontal Pod Autoscaler — Backend ───────────────────────
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: bulkbasket-backend-hpa
+  namespace: bulkbasket
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: bulkbasket-backend
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
+
+---
+# ── Ingress — NGINX Ingress Controller ────────────────────────
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: bulkbasket-ingress
+  namespace: bulkbasket
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size:       "20m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout:    "60"
+    nginx.ingress.kubernetes.io/rate-limit:            "100"
+    nginx.ingress.kubernetes.io/rate-limit-burst-multiplier: "5"
+    # TLS — cert-manager auto-provision (uncomment in production)
+    # cert-manager.io/cluster-issuer: "letsencrypt-prod"
+spec:
+  ingressClassName: nginx
+  # tls:
+  #   - hosts:
+  #       - bulkbasket.example.com
+  #     secretName: bulkbasket-tls
+  rules:
+    - host: bulkbasket.example.com
+      http:
+        paths:
+          # API → backend
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: bulkbasket-backend-svc
+                port:
+                  number: 5000
+          # Everything else → frontend
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: bulkbasket-frontend-svc
+                port:
+                  number: 80
+
+---
+# ── PodDisruptionBudget — ensure HA during node drains ────────
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: bulkbasket-backend-pdb
+  namespace: bulkbasket
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: bulkbasket-backend

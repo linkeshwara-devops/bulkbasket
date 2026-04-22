@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Register Business — BulkBasket</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/main.css" />
+  <style>
+    body { background: var(--clr-bg); }
+
+    .register-page {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: var(--space-12) var(--space-6);
+    }
+
+    .register-header {
+      text-align: center;
+      margin-bottom: var(--space-10);
+    }
+
+    .register-header .logo { justify-content: center; margin-bottom: var(--space-6); }
+
+    .register-header h1 { font-size: var(--text-2xl); margin-bottom: var(--space-2); }
+    .register-header p  { font-size: var(--text-sm); }
+
+    .register-form {
+      background: var(--clr-bg-card);
+      border: 1px solid var(--clr-border);
+      border-radius: var(--r-xl);
+      padding: var(--space-8);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-5);
+    }
+
+    .form-section-title {
+      font-family: var(--font-display);
+      font-size: var(--text-sm);
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--clr-primary);
+      padding-bottom: var(--space-3);
+      border-bottom: 1px solid var(--clr-border);
+      margin-top: var(--space-2);
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--space-4);
+    }
+
+    .register-footer {
+      text-align: center;
+      margin-top: var(--space-6);
+      font-size: var(--text-sm);
+      color: var(--clr-text-muted);
+    }
+    .register-footer a { color: var(--clr-primary); font-weight: 600; }
+
+    .terms-note {
+      font-size: var(--text-xs);
+      color: var(--clr-text-dim);
+      text-align: center;
+    }
+
+    @media (max-width: 560px) {
+      .form-row { grid-template-columns: 1fr; }
+      .register-form { padding: var(--space-5); }
+    }
+  </style>
+</head>
+<body>
+
+<div class="register-page">
+  <div class="register-header">
+    <a href="../index.html" class="logo">
+      <span class="logo__icon">🧺</span>
+      <span class="logo__text">BulkBasket</span>
+    </a>
+    <h1>Create Your Business Account</h1>
+    <p>Join 1,200+ businesses saving on bulk grocery procurement</p>
+  </div>
+
+  <form class="register-form" id="register-form" novalidate>
+    <!-- Personal Info -->
+    <div class="form-section-title">Personal Information</div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="first_name">First Name *</label>
+        <input type="text" id="first_name" class="form-input" placeholder="Ravi" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="last_name">Last Name *</label>
+        <input type="text" id="last_name" class="form-input" placeholder="Kumar" required />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="email">Business Email *</label>
+      <input type="email" id="email" class="form-input" placeholder="ravi@freshmart.com" required />
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="phone">Phone Number</label>
+      <input type="tel" id="phone" class="form-input" placeholder="+91 98765 43210" />
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="password">Password *</label>
+        <input type="password" id="password" class="form-input" placeholder="Min. 8 characters" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="confirm_password">Confirm Password *</label>
+        <input type="password" id="confirm_password" class="form-input" placeholder="••••••••" required />
+      </div>
+    </div>
+
+    <!-- Business Info -->
+    <div class="form-section-title">Business Details</div>
+
+    <div class="form-group">
+      <label class="form-label" for="business_name">Business Name *</label>
+      <input type="text" id="business_name" class="form-input" placeholder="FreshMart Superstore" required />
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="business_type">Business Type *</label>
+        <select id="business_type" class="form-select">
+          <option value="Retailer">Retailer / Kirana</option>
+          <option value="Restaurant">Restaurant / Cafe</option>
+          <option value="Hotel">Hotel / Hospitality</option>
+          <option value="Caterer">Caterer</option>
+          <option value="Wholesaler">Wholesaler</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="gst_number">GST Number</label>
+        <input type="text" id="gst_number" class="form-input" placeholder="27AABCU9603R1ZE" />
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="city">City *</label>
+        <input type="text" id="city" class="form-input" placeholder="Chennai" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="state">State</label>
+        <select id="state" class="form-select">
+          <option value="">Select State</option>
+          <option>Tamil Nadu</option><option>Maharashtra</option>
+          <option>Karnataka</option><option>Telangana</option>
+          <option>Gujarat</option><option>Delhi</option>
+          <option>Uttar Pradesh</option><option>Rajasthan</option>
+          <option>Kerala</option><option>West Bengal</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="form-error" class="form-error" style="font-size:var(--text-sm);text-align:center"></div>
+
+    <button type="submit" id="register-btn" class="btn btn--primary btn--full btn--lg">
+      Create Account & Start Ordering →
+    </button>
+
+    <p class="terms-note">
+      By registering, you agree to our Terms of Service and Privacy Policy.
+      Your account will be reviewed and activated within 24 hours.
+    </p>
+  </form>
+
+  <div class="register-footer">
+    Already have an account? <a href="login.html">Sign in →</a>
+  </div>
+</div>
+
+<script src="../js/main.js"></script>
+<script>
+  if (Auth.isLoggedIn()) window.location.href = 'catalog.html';
+
+  document.getElementById('register-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn   = document.getElementById('register-btn');
+    const errEl = document.getElementById('form-error');
+    errEl.textContent = '';
+
+    const pass    = document.getElementById('password').value;
+    const confirm = document.getElementById('confirm_password').value;
+
+    if (pass !== confirm) {
+      errEl.textContent = 'Passwords do not match';
+      return;
+    }
+    if (pass.length < 8) {
+      errEl.textContent = 'Password must be at least 8 characters';
+      return;
+    }
+
+    const body = {
+      email:          document.getElementById('email').value.trim(),
+      password:       pass,
+      first_name:     document.getElementById('first_name').value.trim(),
+      last_name:      document.getElementById('last_name').value.trim(),
+      phone:          document.getElementById('phone').value.trim(),
+      business_name:  document.getElementById('business_name').value.trim(),
+      business_type:  document.getElementById('business_type').value,
+      gst_number:     document.getElementById('gst_number').value.trim(),
+      city:           document.getElementById('city').value.trim(),
+      state:          document.getElementById('state').value,
+    };
+
+    DOM.setLoading(btn, true);
+    try {
+      const data = await API.post('/auth/register', body);
+      Auth.setSession(data);
+      Toast.success('Account created! Welcome to BulkBasket 🎉');
+      setTimeout(() => window.location.href = 'catalog.html', 800);
+    } catch (err) {
+      errEl.textContent = err.message;
+    } finally {
+      DOM.setLoading(btn, false);
+    }
+  });
+</script>
+</body>
+</html>

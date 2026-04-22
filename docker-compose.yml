@@ -1,0 +1,133 @@
+# ─────────────────────────────────────────────────────────────
+# BulkBasket - Docker Compose
+# Services: frontend, backend, nginx (reverse proxy),
+#           prometheus, grafana
+# ─────────────────────────────────────────────────────────────
+
+version: "3.9"
+
+# ── Shared network ────────────────────────────────────────────
+networks:
+  bulkbasket-net:
+    driver: bridge
+
+# ── Named volumes ─────────────────────────────────────────────
+volumes:
+  backend-db:       # SQLite / bind mount for dev
+  prometheus-data:
+  grafana-data:
+
+# ── Services ──────────────────────────────────────────────────
+services:
+
+  # ── Backend API (Flask + Gunicorn) ──────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: production
+    image: bulkbasket/backend:latest
+    container_name: bulkbasket-backend
+    restart: unless-stopped
+    environment:
+      FLASK_ENV: ${FLASK_ENV:-development}
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-please-change}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-jwt-secret-please-change}
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////app/instance/bulkbasket.db}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,http://localhost:80}
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
+    volumes:
+      - backend-db:/app/instance    # persist SQLite db
+    networks:
+      - bulkbasket-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/api/health/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    expose:
+      - "5000"
+    labels:
+      - "prometheus.scrape=true"
+      - "prometheus.port=5000"
+      - "prometheus.path=/metrics"
+
+  # ── Frontend (Static files via Nginx) ───────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: bulkbasket/frontend:latest
+    container_name: bulkbasket-frontend
+    restart: unless-stopped
+    networks:
+      - bulkbasket-net
+    expose:
+      - "80"
+    depends_on:
+      - backend
+
+  # ── Nginx Reverse Proxy ──────────────────────────────────────
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: bulkbasket-nginx
+    restart: unless-stopped
+    ports:
+      - "${NGINX_HTTP_PORT:-80}:80"
+      - "${NGINX_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+    networks:
+      - bulkbasket-net
+    depends_on:
+      - backend
+      - frontend
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ── Prometheus Metrics ───────────────────────────────────────
+  prometheus:
+    image: prom/prometheus:v2.52.0
+    container_name: bulkbasket-prometheus
+    restart: unless-stopped
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=30d"
+      - "--web.enable-lifecycle"
+    networks:
+      - bulkbasket-net
+    ports:
+      - "9090:9090"
+    profiles:
+      - monitoring
+
+  # ── Grafana Dashboard ────────────────────────────────────────
+  grafana:
+    image: grafana/grafana:10.4.3
+    container_name: bulkbasket-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_SERVER_ROOT_URL: http://localhost:3000
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+    networks:
+      - bulkbasket-net
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    profiles:
+      - monitoring

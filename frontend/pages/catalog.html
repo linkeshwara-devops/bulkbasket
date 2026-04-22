@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Catalog — BulkBasket</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/main.css" />
+  <link rel="stylesheet" href="../css/dashboard.css" />
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- ── Topbar ──────────────────────────────────────────── -->
+  <header class="topbar">
+    <div class="topbar__left">
+      <a href="catalog.html" class="logo">
+        <span class="logo__icon">🧺</span>
+        <span class="logo__text">BulkBasket</span>
+      </a>
+    </div>
+    <div class="topbar__right">
+      <a href="cart.html" class="cart-btn" id="cart-link">
+        🛒 Cart <span class="cart-count" id="cart-count" style="display:none"></span>
+      </a>
+      <div class="topbar__user">
+        <div class="topbar__avatar" id="topbar-avatar">??</div>
+        <div class="topbar__user-info">
+          <strong id="topbar-name">Loading...</strong>
+          <small id="topbar-role"></small>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Sidebar ─────────────────────────────────────────── -->
+  <nav class="sidebar">
+    <div class="sidebar__section">
+      <div class="sidebar__label">Buyer Menu</div>
+      <div class="sidebar__nav">
+        <a href="catalog.html"  class="nav-item"><span class="nav-item__icon">🛍️</span> Catalog</a>
+        <a href="cart.html"     class="nav-item"><span class="nav-item__icon">🛒</span> My Cart</a>
+        <a href="orders.html"   class="nav-item"><span class="nav-item__icon">📋</span> My Orders</a>
+        <a href="invoices.html" class="nav-item"><span class="nav-item__icon">📄</span> Invoices</a>
+        <a href="profile.html"  class="nav-item"><span class="nav-item__icon">👤</span> Profile</a>
+      </div>
+    </div>
+    <div class="sidebar__section" style="margin-top:auto;padding-top:var(--space-6);">
+      <div class="sidebar__nav">
+        <button class="nav-item" id="logout-btn" style="width:100%;border:none;background:none;text-align:left;cursor:pointer;">
+          <span class="nav-item__icon">🚪</span> Sign Out
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ── Main Content ────────────────────────────────────── -->
+  <main class="main-content">
+    <div class="page-content">
+      <div class="page-header">
+        <div>
+          <h1 class="page-header__title">Grocery Catalog</h1>
+          <p class="page-header__subtitle">Browse 500+ products with real-time bulk pricing</p>
+        </div>
+      </div>
+
+      <!-- Search & Filters -->
+      <div class="filters-bar">
+        <input type="text" id="search-input" class="form-input" placeholder="🔍 Search products, categories..." style="flex:2" />
+        <select id="sort-select" class="form-select" style="width:180px">
+          <option value="name">Sort: A → Z</option>
+          <option value="price_asc">Price: Low → High</option>
+          <option value="price_desc">Price: High → Low</option>
+          <option value="newest">Newest First</option>
+        </select>
+        <label style="display:flex;align-items:center;gap:8px;font-size:var(--text-sm);color:var(--clr-text-muted);white-space:nowrap;">
+          <input type="checkbox" id="instock-filter" />
+          In Stock Only
+        </label>
+      </div>
+
+      <!-- Category Pills -->
+      <div class="category-pills" id="category-pills">
+        <button class="pill active" data-category="">All Categories</button>
+      </div>
+
+      <!-- Product Grid -->
+      <div id="product-grid" class="product-grid">
+        <div class="page-loader"><div class="spinner"></div></div>
+      </div>
+
+      <!-- Pagination -->
+      <div class="pagination" id="pagination"></div>
+    </div>
+  </main>
+</div>
+
+<!-- ── Quick-Add Modal ──────────────────────────────────── -->
+<div id="product-modal" style="
+  display:none; position:fixed; inset:0; z-index:200;
+  background:rgba(0,0,0,0.75); backdrop-filter:blur(6px);
+  align-items:center; justify-content:center; padding:var(--space-4);">
+  <div style="
+    background:var(--clr-bg-card); border:1px solid var(--clr-border-mid);
+    border-radius:var(--r-xl); padding:var(--space-8);
+    max-width:480px; width:100%; position:relative;
+    animation: fadeUp 0.25s ease;">
+    <button onclick="closeModal()" style="
+      position:absolute; top:var(--space-4); right:var(--space-4);
+      background:none; border:none; font-size:1.5rem;
+      color:var(--clr-text-muted); cursor:pointer;">×</button>
+    <div id="modal-content"></div>
+  </div>
+</div>
+
+<style>
+@keyframes fadeUp {
+  from { transform:translateY(20px); opacity:0; }
+  to   { transform:translateY(0);    opacity:1; }
+}
+</style>
+
+<script src="../js/main.js"></script>
+<script>
+Auth.requireAuth();
+
+let currentPage = 1;
+let currentCategory = '';
+let searchTimeout;
+
+// ── Load categories ────────────────────────────────────────
+async function loadCategories() {
+  try {
+    const cats = await API.get('/products/categories');
+    const pills = document.getElementById('category-pills');
+    cats.forEach(c => {
+      const btn = document.createElement('button');
+      btn.className = 'pill';
+      btn.dataset.category = c.slug;
+      btn.textContent = c.name;
+      btn.addEventListener('click', () => selectCategory(c.slug, btn));
+      pills.appendChild(btn);
+    });
+  } catch {}
+}
+
+function selectCategory(slug, btn) {
+  currentCategory = slug;
+  currentPage = 1;
+  document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  loadProducts();
+}
+
+// ── Load products ──────────────────────────────────────────
+async function loadProducts() {
+  const grid = document.getElementById('product-grid');
+  grid.innerHTML = '<div class="page-loader"><div class="spinner"></div></div>';
+
+  const params = new URLSearchParams({
+    page:     currentPage,
+    per_page: 12,
+    sort:     document.getElementById('sort-select').value,
+    search:   document.getElementById('search-input').value.trim(),
+  });
+  if (currentCategory) params.set('category', currentCategory);
+  if (document.getElementById('instock-filter').checked) params.set('in_stock', 'true');
+
+  try {
+    const data = await API.get(`/products/?${params}`);
+    renderProducts(data.products, grid);
+    renderPagination(data.pages, data.current_page);
+  } catch (err) {
+    DOM.showError(grid, err.message);
+  }
+}
+
+function renderProducts(products, container) {
+  if (!products.length) {
+    DOM.showEmpty(container, { icon: '🔍', title: 'No products found', text: 'Try adjusting your search or filters' });
+    return;
+  }
+
+  container.innerHTML = products.map(p => `
+    <div class="product-card" onclick="openModal(${p.id})">
+      <div class="product-card__image">${getCategoryIcon(p.category?.slug)}</div>
+      <div class="product-card__body">
+        <div class="product-card__category">${p.category?.name || ''}</div>
+        <div class="product-card__name">${p.name}</div>
+        <div class="product-card__unit">Per ${p.unit} · Min. ${p.min_order_qty} ${p.unit}</div>
+        <div class="product-card__price-row">
+          <span class="product-card__price">${fmt.currency(p.base_price)}</span>
+          <span class="product-card__unit-label">/ ${p.unit}</span>
+        </div>
+        <div class="product-card__stock">
+          ${p.stock > 0 ? `✓ ${p.stock} ${p.unit} available` : '✗ Out of stock'}
+        </div>
+        <button class="btn btn--primary btn--full btn--sm" onclick="event.stopPropagation();openModal(${p.id})">
+          Add to Cart
+        </button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function getCategoryIcon(slug) {
+  const icons = {
+    'fresh-vegetables':'🥦','fresh-fruits':'🍎','grains-pulses':'🌾',
+    'dairy-eggs':'🥛','oils-ghee':'🫙','spices-masala':'🌶️',
+    'beverages':'☕','packaged-foods':'📦',
+  };
+  return icons[slug] || '🛒';
+}
+
+function renderPagination(totalPages, current) {
+  const el = document.getElementById('pagination');
+  if (totalPages <= 1) { el.innerHTML = ''; return; }
+  let html = `<button class="page-btn" onclick="goPage(${current-1})" ${current===1?'disabled':''}>←</button>`;
+  for (let i = 1; i <= totalPages; i++) {
+    if (i === 1 || i === totalPages || Math.abs(i - current) <= 2) {
+      html += `<button class="page-btn ${i===current?'active':''}" onclick="goPage(${i})">${i}</button>`;
+    } else if (Math.abs(i - current) === 3) {
+      html += `<span style="padding:0 8px;color:var(--clr-text-dim)">…</span>`;
+    }
+  }
+  html += `<button class="page-btn" onclick="goPage(${current+1})" ${current===totalPages?'disabled':''}>→</button>`;
+  el.innerHTML = html;
+}
+
+function goPage(n) { currentPage = n; loadProducts(); window.scrollTo(0,0); }
+
+// ── Product Modal ──────────────────────────────────────────
+let modalProduct = null;
+let modalQty = 1;
+
+async function openModal(productId) {
+  try {
+    modalProduct = await API.get(`/products/${productId}`);
+    modalQty = modalProduct.min_order_qty || 1;
+    renderModal();
+    document.getElementById('product-modal').style.display = 'flex';
+  } catch (err) {
+    Toast.error(err.message);
+  }
+}
+
+function closeModal() {
+  document.getElementById('product-modal').style.display = 'none';
+  modalProduct = null;
+}
+
+function renderModal() {
+  if (!modalProduct) return;
+  const price = getPrice(modalQty);
+  const icon  = getCategoryIcon(modalProduct.category?.slug);
+
+  const tiersHtml = modalProduct.pricing_tiers?.map(t => `
+    <div class="tier-row">
+      <span class="tier-row__label">${t.label || t.min_qty + '+ units'}</span>
+      <span class="tier-row__price">${fmt.currency(t.price_per_unit)}/${modalProduct.unit}</span>
+    </div>`).join('') || '';
+
+  document.getElementById('modal-content').innerHTML = `
+    <div style="text-align:center;font-size:4rem;margin-bottom:var(--space-4)">${icon}</div>
+    <div style="font-size:var(--text-xs);color:var(--clr-primary);font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:var(--space-2)">${modalProduct.category?.name||''}</div>
+    <h2 style="font-size:var(--text-xl);font-weight:800;margin-bottom:var(--space-2)">${modalProduct.name}</h2>
+    <p style="font-size:var(--text-sm);margin-bottom:var(--space-5)">${modalProduct.description||'Premium quality bulk grocery product.'}</p>
+
+    ${tiersHtml ? `<div style="margin-bottom:var(--space-5)"><div style="font-size:var(--text-xs);font-weight:700;color:var(--clr-text-muted);text-transform:uppercase;margin-bottom:var(--space-2)">Volume Pricing</div><div class="product-card__tiers">${tiersHtml}</div></div>` : ''}
+
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--space-4)">
+      <div class="qty-stepper">
+        <button class="qty-stepper__btn" onclick="changeQty(-${modalProduct.min_order_qty || 1})">−</button>
+        <input type="number" class="qty-stepper__input" id="modal-qty" value="${modalQty}" min="${modalProduct.min_order_qty||1}" onchange="setQty(+this.value)" />
+        <button class="qty-stepper__btn" onclick="changeQty(${modalProduct.min_order_qty || 1})">+</button>
+      </div>
+      <div style="text-align:right">
+        <div style="font-family:var(--font-display);font-size:var(--text-2xl);font-weight:800;color:var(--clr-primary)">${fmt.currency(price)}</div>
+        <div style="font-size:var(--text-xs);color:var(--clr-text-muted)" id="modal-unit-price">${fmt.currency(price / modalQty)}/${modalProduct.unit}</div>
+      </div>
+    </div>
+
+    <div style="font-size:var(--text-xs);color:var(--clr-text-muted);margin-bottom:var(--space-5)" id="modal-subtotal">
+      Subtotal: ${fmt.currency(price)} · Min. order: ${modalProduct.min_order_qty} ${modalProduct.unit}
+    </div>
+
+    <button class="btn btn--primary btn--full btn--lg" id="modal-add-btn" onclick="addToCart()">
+      Add to Cart →
+    </button>
+  `;
+}
+
+function getPrice(qty) {
+  if (!modalProduct) return 0;
+  const tiers = [...(modalProduct.pricing_tiers || [])].sort((a,b) => a.min_qty - b.min_qty);
+  let price = modalProduct.base_price;
+  for (const t of tiers) {
+    if (qty >= t.min_qty) price = t.price_per_unit;
+  }
+  return price * qty;
+}
+
+function changeQty(delta) {
+  modalQty = Math.max(modalProduct.min_order_qty || 1, modalQty + delta);
+  document.getElementById('modal-qty').value = modalQty;
+  updateModalPrice();
+}
+
+function setQty(val) {
+  modalQty = Math.max(modalProduct.min_order_qty || 1, val || 1);
+  updateModalPrice();
+}
+
+function updateModalPrice() {
+  const total = getPrice(modalQty);
+  const unit  = total / modalQty;
+  document.getElementById('modal-unit-price').textContent = `${fmt.currency(unit)}/${modalProduct.unit}`;
+  document.getElementById('modal-subtotal').textContent = `Subtotal: ${fmt.currency(total)} · Min. order: ${modalProduct.min_order_qty} ${modalProduct.unit}`;
+  // Update display total
+  document.querySelector('#modal-content [style*="color:var(--clr-primary)"]').textContent = fmt.currency(total);
+}
+
+async function addToCart() {
+  const btn = document.getElementById('modal-add-btn');
+  DOM.setLoading(btn, true);
+  try {
+    await CartStore.add(modalProduct.id, modalQty);
+    closeModal();
+  } catch (err) {
+    Toast.error(err.message);
+  } finally {
+    DOM.setLoading(btn, false);
+  }
+}
+
+// Close modal on backdrop click
+document.getElementById('product-modal').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) closeModal();
+});
+
+// ── Event Listeners ────────────────────────────────────────
+document.getElementById('search-input').addEventListener('input', () => {
+  clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(() => { currentPage = 1; loadProducts(); }, 400);
+});
+
+document.getElementById('sort-select').addEventListener('change', () => { currentPage = 1; loadProducts(); });
+document.getElementById('instock-filter').addEventListener('change', () => { currentPage = 1; loadProducts(); });
+
+// ── Init ───────────────────────────────────────────────────
+loadCategories();
+loadProducts();
+</script>
+</body>
+</html>

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Orders — BulkBasket</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/main.css" />
+  <link rel="stylesheet" href="../css/dashboard.css" />
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="topbar__left">
+      <a href="catalog.html" class="logo"><span class="logo__icon">🧺</span><span class="logo__text">BulkBasket</span></a>
+    </div>
+    <div class="topbar__right">
+      <a href="cart.html" class="cart-btn">🛒 Cart <span class="cart-count" id="cart-count"></span></a>
+      <div class="topbar__user">
+        <div class="topbar__avatar" id="topbar-avatar">??</div>
+        <div class="topbar__user-info"><strong id="topbar-name"></strong><small id="topbar-role"></small></div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="sidebar">
+    <div class="sidebar__section">
+      <div class="sidebar__label">Buyer Menu</div>
+      <div class="sidebar__nav">
+        <a href="catalog.html"  class="nav-item"><span class="nav-item__icon">🛍️</span> Catalog</a>
+        <a href="cart.html"     class="nav-item"><span class="nav-item__icon">🛒</span> My Cart</a>
+        <a href="orders.html"   class="nav-item"><span class="nav-item__icon">📋</span> My Orders</a>
+        <a href="invoices.html" class="nav-item"><span class="nav-item__icon">📄</span> Invoices</a>
+      </div>
+    </div>
+    <div class="sidebar__section" style="margin-top:auto">
+      <div class="sidebar__nav">
+        <button class="nav-item" id="logout-btn" style="width:100%;border:none;background:none;text-align:left;cursor:pointer;">
+          <span class="nav-item__icon">🚪</span> Sign Out
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="main-content">
+    <div class="page-content">
+      <div class="page-header">
+        <div>
+          <h1 class="page-header__title">Order History</h1>
+          <p class="page-header__subtitle">Track and manage all your bulk orders</p>
+        </div>
+        <div style="display:flex;gap:8px">
+          <select id="status-filter" class="form-select" style="width:180px" onchange="loadOrders()">
+            <option value="">All Statuses</option>
+            <option value="pending">Pending</option>
+            <option value="confirmed">Confirmed</option>
+            <option value="processing">Processing</option>
+            <option value="shipped">Shipped</option>
+            <option value="delivered">Delivered</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="orders-container">
+        <div class="page-loader"><div class="spinner"></div></div>
+      </div>
+      <div class="pagination" id="pagination"></div>
+    </div>
+  </main>
+</div>
+
+<!-- Order Detail Modal -->
+<div id="order-modal" style="display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.75);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:16px">
+  <div style="background:var(--clr-bg-card);border:1px solid var(--clr-border-mid);border-radius:var(--r-xl);padding:var(--space-8);max-width:600px;width:100%;max-height:80vh;overflow-y:auto;position:relative">
+    <button onclick="document.getElementById('order-modal').style.display='none'" style="position:absolute;top:16px;right:16px;background:none;border:none;font-size:1.5rem;color:var(--clr-text-muted);cursor:pointer">×</button>
+    <div id="order-modal-content"></div>
+  </div>
+</div>
+
+<script src="../js/main.js"></script>
+<script>
+Auth.requireAuth();
+let page = 1;
+
+async function loadOrders() {
+  const container = document.getElementById('orders-container');
+  container.innerHTML = '<div class="page-loader"><div class="spinner"></div></div>';
+  const status = document.getElementById('status-filter').value;
+  const params = new URLSearchParams({ page });
+  if (status) params.set('status', status);
+  try {
+    const data = await API.get(`/orders/?${params}`);
+    renderOrders(data.orders, container);
+    renderPagination(data.pages, page);
+  } catch (err) {
+    DOM.showError(container, err.message);
+  }
+}
+
+function renderOrders(orders, container) {
+  if (!orders.length) {
+    DOM.showEmpty(container, { icon: '📋', title: 'No orders yet', text: 'Start by adding products to your cart', action: { href: 'catalog.html', label: 'Browse Catalog' } });
+    return;
+  }
+  container.innerHTML = `<div style="display:flex;flex-direction:column;gap:var(--space-3)">${orders.map(o => `
+    <div class="order-card">
+      <div class="order-card__header">
+        <div>
+          <div class="order-number">${o.order_number}</div>
+          <div class="order-date">${fmt.date(o.created_at)}</div>
+          ${o.delivery_slot ? `<div style="font-size:var(--text-xs);color:var(--clr-text-muted);margin-top:4px">📅 ${o.delivery_slot.date} · ${o.delivery_slot.time_label}</div>` : ''}
+        </div>
+        <div style="text-align:right">
+          <div class="order-total">${fmt.currency(o.grand_total)}</div>
+          <div style="margin-top:6px">${fmt.statusBadge(o.status)}</div>
+          <div style="margin-top:4px">${fmt.statusBadge(o.payment_status)}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn--ghost btn--sm" onclick="viewOrder(${o.id})">View Details</button>
+        ${o.is_recurring ? '<span class="badge badge--primary">🔄 Recurring</span>' : ''}
+        ${(o.status==='pending'||o.status==='confirmed') ? `<button class="btn btn--danger btn--sm" onclick="cancelOrder(${o.id})">Cancel</button>` : ''}
+      </div>
+    </div>`).join('')}</div>`;
+}
+
+async function viewOrder(id) {
+  try {
+    const o = await API.get(`/orders/${id}`);
+    document.getElementById('order-modal-content').innerHTML = `
+      <h2 style="font-family:var(--font-display);font-size:var(--text-xl);margin-bottom:4px">${o.order_number}</h2>
+      <div style="font-size:var(--text-sm);color:var(--clr-text-muted);margin-bottom:var(--space-5)">${fmt.date(o.created_at)} · ${fmt.statusBadge(o.status)}</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Product</th><th>Qty</th><th>Unit Price</th><th>Total</th></tr></thead>
+          <tbody>
+            ${(o.items||[]).map(i => `<tr>
+              <td>${i.product?.name||'N/A'}</td>
+              <td>${i.quantity} ${i.product?.unit||''}</td>
+              <td>${fmt.currency(i.unit_price)}</td>
+              <td>${fmt.currency(i.line_total)}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div style="margin-top:var(--space-5);border-top:1px solid var(--clr-border);padding-top:var(--space-4)">
+        <div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:var(--text-sm)"><span>Subtotal</span><span>${fmt.currency(o.subtotal)}</span></div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:var(--text-sm)"><span>Tax</span><span>${fmt.currency(o.tax_total)}</span></div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:var(--text-sm)"><span>Delivery</span><span>${fmt.currency(o.delivery_charge)}</span></div>
+        <div style="display:flex;justify-content:space-between;font-family:var(--font-display);font-size:var(--text-lg);font-weight:800;color:var(--clr-primary)"><span>Grand Total</span><span>${fmt.currency(o.grand_total)}</span></div>
+      </div>`;
+    document.getElementById('order-modal').style.display = 'flex';
+  } catch (err) { Toast.error(err.message); }
+}
+
+async function cancelOrder(id) {
+  if (!confirm('Cancel this order?')) return;
+  try {
+    await API.post(`/orders/${id}/cancel`);
+    Toast.success('Order cancelled');
+    loadOrders();
+  } catch (err) { Toast.error(err.message); }
+}
+
+function renderPagination(total, curr) {
+  const el = document.getElementById('pagination');
+  if (total <= 1) { el.innerHTML=''; return; }
+  el.innerHTML = `
+    <button class="page-btn" onclick="goPage(${curr-1})" ${curr===1?'disabled':''}>←</button>
+    <span style="padding:0 12px;font-size:var(--text-sm);color:var(--clr-text-muted)">Page ${curr} of ${total}</span>
+    <button class="page-btn" onclick="goPage(${curr+1})" ${curr===total?'disabled':''}>→</button>`;
+}
+
+function goPage(n) { page = n; loadOrders(); }
+
+document.getElementById('order-modal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) e.currentTarget.style.display='none';
+});
+
+loadOrders();
+</script>
+</body>
+</html>

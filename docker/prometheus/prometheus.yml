@@ -1,0 +1,37 @@
+# ─────────────────────────────────────────────────────────────
+# BulkBasket — Prometheus Configuration
+# Scrapes backend Flask metrics via prometheus_flask_exporter
+# ─────────────────────────────────────────────────────────────
+
+global:
+  scrape_interval:     15s
+  evaluation_interval: 15s
+  external_labels:
+    environment: 'bulkbasket'
+
+# ── Alerting rules ────────────────────────────────────────────
+rule_files:
+  - "alerts.yml"
+
+# ── Scrape Jobs ───────────────────────────────────────────────
+scrape_configs:
+
+  # Self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # BulkBasket Flask API
+  - job_name: 'bulkbasket-backend'
+    metrics_path: '/metrics'
+    scrape_interval: 10s
+    static_configs:
+      - targets: ['backend:5000']
+        labels:
+          service: 'flask-api'
+          environment: 'production'
+
+  # Nginx via nginx-prometheus-exporter (optional)
+  # - job_name: 'nginx'
+  #   static_configs:
+  #     - targets: ['nginx-exporter:9113']

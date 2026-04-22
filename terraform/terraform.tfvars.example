@@ -1,0 +1,15 @@
+# ─────────────────────────────────────────────────────────────
+# BulkBasket — Terraform Variables
+# Copy to terraform.tfvars and fill in values.
+# NEVER commit terraform.tfvars to git.
+# ─────────────────────────────────────────────────────────────
+
+aws_region   = "ap-south-1"     # Mumbai region
+environment  = "production"
+project_name = "bulkbasket"
+
+# EC2 key pair name (must already exist in your AWS account)
+ssh_key_name = "bulkbasket-key"
+
+# RDS PostgreSQL password (use a strong random password)
+db_password  = "CHANGE_ME_STRONG_PASSWORD_HERE"

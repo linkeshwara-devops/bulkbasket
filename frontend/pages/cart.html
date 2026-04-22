@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Cart — BulkBasket</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/main.css" />
+  <link rel="stylesheet" href="../css/dashboard.css" />
+</head>
+<body>
+
+<div class="app-shell">
+  <header class="topbar">
+    <div class="topbar__left">
+      <a href="catalog.html" class="logo"><span class="logo__icon">🧺</span><span class="logo__text">BulkBasket</span></a>
+    </div>
+    <div class="topbar__right">
+      <div class="topbar__user">
+        <div class="topbar__avatar" id="topbar-avatar">??</div>
+        <div class="topbar__user-info"><strong id="topbar-name"></strong><small id="topbar-role"></small></div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="sidebar">
+    <div class="sidebar__section">
+      <div class="sidebar__label">Buyer Menu</div>
+      <div class="sidebar__nav">
+        <a href="catalog.html"  class="nav-item"><span class="nav-item__icon">🛍️</span> Catalog</a>
+        <a href="cart.html"     class="nav-item"><span class="nav-item__icon">🛒</span> My Cart</a>
+        <a href="orders.html"   class="nav-item"><span class="nav-item__icon">📋</span> My Orders</a>
+        <a href="invoices.html" class="nav-item"><span class="nav-item__icon">📄</span> Invoices</a>
+      </div>
+    </div>
+    <div class="sidebar__section" style="margin-top:auto">
+      <div class="sidebar__nav">
+        <button class="nav-item" id="logout-btn" style="width:100%;border:none;background:none;text-align:left;cursor:pointer;">
+          <span class="nav-item__icon">🚪</span> Sign Out
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="main-content">
+    <div class="page-content">
+      <div class="page-header">
+        <div>
+          <h1 class="page-header__title">My Cart</h1>
+          <p class="page-header__subtitle">Review your bulk order before checkout</p>
+        </div>
+        <a href="catalog.html" class="btn btn--ghost btn--sm">← Continue Shopping</a>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 360px;gap:var(--space-6);align-items:start">
+        <div id="cart-items-container"></div>
+
+        <div id="cart-summary-panel" style="display:none">
+          <div class="cart-summary">
+            <h3 style="font-family:var(--font-display);margin-bottom:var(--space-4)">Order Summary</h3>
+
+            <div class="summary-row">
+              <span>Subtotal</span><span id="sum-subtotal">₹0</span>
+            </div>
+            <div class="summary-row">
+              <span>Tax (GST)</span><span id="sum-tax">₹0</span>
+            </div>
+            <div class="summary-row">
+              <span>Delivery</span><span id="sum-delivery">₹200</span>
+            </div>
+            <div class="summary-row summary-row--total">
+              <span>Total</span><span id="sum-total">₹0</span>
+            </div>
+
+            <div style="margin-top:var(--space-5);margin-bottom:var(--space-4)">
+              <label class="form-label">Delivery Address *</label>
+              <textarea id="delivery-address" class="form-input" rows="3" placeholder="Enter full delivery address with pincode..."></textarea>
+            </div>
+
+            <div style="margin-bottom:var(--space-4)">
+              <label class="form-label">Delivery Slot</label>
+              <select id="delivery-slot" class="form-select">
+                <option value="">Select a delivery slot (optional)</option>
+              </select>
+            </div>
+
+            <div style="margin-bottom:var(--space-4)">
+              <label style="display:flex;align-items:center;gap:8px;font-size:var(--text-sm);cursor:pointer">
+                <input type="checkbox" id="is-recurring" />
+                <span>Make this a recurring order</span>
+              </label>
+              <select id="recurrence-freq" class="form-select" style="margin-top:8px;display:none">
+                <option value="weekly">Weekly</option>
+                <option value="biweekly">Every 2 Weeks</option>
+                <option value="monthly">Monthly</option>
+              </select>
+            </div>
+
+            <button class="btn btn--primary btn--full btn--lg" id="checkout-btn" onclick="placeOrder()">
+              Place Order →
+            </button>
+
+            <p style="font-size:var(--text-xs);color:var(--clr-text-muted);text-align:center;margin-top:var(--space-3)">
+              Free delivery on orders above ₹5,000
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/main.js"></script>
+<script>
+Auth.requireAuth();
+
+async function loadCart() {
+  const container = document.getElementById('cart-items-container');
+  const summaryPanel = document.getElementById('cart-summary-panel');
+
+  try {
+    const data = await API.get('/cart/');
+    if (!data.items.length) {
+      summaryPanel.style.display = 'none';
+      DOM.showEmpty(container, {
+        icon: '🛒',
+        title: 'Your cart is empty',
+        text: 'Browse our catalog and add products to get started',
+        action: { href: 'catalog.html', label: 'Browse Catalog' },
+      });
+      return;
+    }
+
+    summaryPanel.style.display = 'block';
+
+    // Render items
+    container.innerHTML = `<div class="cart-items">${data.items.map(item => `
+      <div class="cart-item" id="ci-${item.id}">
+        <div class="cart-item__icon">🛒</div>
+        <div class="cart-item__info">
+          <div class="cart-item__name">${item.product.name}</div>
+          <div class="cart-item__price">${fmt.currency(item.unit_price)} / ${item.product.unit}</div>
+        </div>
+        <div class="qty-stepper">
+          <button class="qty-stepper__btn" onclick="updateQty(${item.id}, ${item.product.id}, ${Math.max(item.product.min_order_qty, item.quantity - item.product.min_order_qty)})">−</button>
+          <input class="qty-stepper__input" type="number" value="${item.quantity}" readonly />
+          <button class="qty-stepper__btn" onclick="updateQty(${item.id}, ${item.product.id}, ${item.quantity + (item.product.min_order_qty||1)})">+</button>
+        </div>
+        <div class="cart-item__subtotal">${fmt.currency(item.subtotal)}</div>
+        <button onclick="removeItem(${item.id})" style="background:none;border:none;color:var(--clr-danger);font-size:1.2rem;cursor:pointer;padding:4px">×</button>
+      </div>`).join('')}</div>`;
+
+    // Summary
+    const subtotal = data.items.reduce((s, i) => s + i.subtotal, 0);
+    const taxEst   = subtotal * 0.05; // approximate
+    const delivery = subtotal >= 5000 ? 0 : 200;
+    const total    = subtotal + taxEst + delivery;
+
+    document.getElementById('sum-subtotal').textContent = fmt.currency(subtotal);
+    document.getElementById('sum-tax').textContent      = fmt.currency(taxEst);
+    document.getElementById('sum-delivery').textContent = delivery === 0 ? 'FREE' : fmt.currency(delivery);
+    document.getElementById('sum-total').textContent    = fmt.currency(total);
+
+  } catch (err) {
+    DOM.showError(container, err.message);
+  }
+}
+
+async function removeItem(itemId) {
+  await CartStore.remove(itemId);
+  loadCart();
+}
+
+async function updateQty(itemId, productId, qty) {
+  if (qty < 1) return;
+  try {
+    await API.post('/cart/', { product_id: productId, quantity: qty });
+    await loadCart();
+    await CartStore.load();
+  } catch (err) { Toast.error(err.message); }
+}
+
+async function loadSlots() {
+  try {
+    const slots = await API.get('/delivery/slots');
+    const sel = document.getElementById('delivery-slot');
+    slots.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s.id;
+      opt.textContent = `${s.date} · ${s.time_label} (${s.slots_remaining} slots left)`;
+      sel.appendChild(opt);
+    });
+  } catch {}
+}
+
+document.getElementById('is-recurring').addEventListener('change', (e) => {
+  document.getElementById('recurrence-freq').style.display = e.target.checked ? 'block' : 'none';
+});
+
+async function placeOrder() {
+  const address = document.getElementById('delivery-address').value.trim();
+  if (!address) { Toast.error('Please enter a delivery address'); return; }
+
+  const btn = document.getElementById('checkout-btn');
+  DOM.setLoading(btn, true);
+
+  const body = {
+    delivery_address: address,
+    delivery_slot_id: document.getElementById('delivery-slot').value || null,
+    is_recurring: document.getElementById('is-recurring').checked,
+    recurrence_frequency: document.getElementById('is-recurring').checked
+      ? document.getElementById('recurrence-freq').value : null,
+  };
+
+  try {
+    const order = await API.post('/orders/', body);
+    Toast.success(`Order ${order.order_number} placed! 🎉`);
+    setTimeout(() => window.location.href = 'orders.html', 1000);
+  } catch (err) {
+    Toast.error(err.message);
+  } finally {
+    DOM.setLoading(btn, false);
+  }
+}
+
+loadCart();
+loadSlots();
+</script>
+</body>
+</html>
